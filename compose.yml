@@ -1,0 +1,95 @@
+services:
+ db:
+   image: postgres:17
+   environment:
+     POSTGRES_DB: ${DATABASE_NAME}
+     POSTGRES_USER: ${DATABASE_USERNAME}
+     POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+   ports:
+     - "4321:5432"
+   volumes:
+     - postgres_data:/var/lib/postgresql/data
+   env_file:
+     - .env
+
+ redis:
+   image: redis:7-alpine
+   ports:
+     - "6380:6379"
+   volumes:
+     - redis_data:/data
+   command: redis-server --appendonly yes
+ 
+ django-web:
+   build: .
+   container_name: django-docker
+   ports:
+     - "8000:8000"
+   depends_on:
+     - db
+     - redis
+   environment:
+     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+     DEBUG: ${DEBUG}
+     DJANGO_LOGLEVEL: ${DJANGO_LOGLEVEL}
+     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+     DATABASE_ENGINE: ${DATABASE_ENGINE}
+     DATABASE_NAME: ${DATABASE_NAME}
+     DATABASE_USERNAME: ${DATABASE_USERNAME}
+     DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+     DATABASE_HOST: ${DATABASE_HOST}
+     DATABASE_PORT: ${DATABASE_PORT}
+     CELERY_BROKER_URL: redis://redis:6379/0
+     CELERY_RESULT_BACKEND: django-db
+   env_file:
+     - .env
+
+ celery-worker:
+   build: .
+   container_name: celery-worker
+   command: celery -A my_docker_django_app worker -l info
+   depends_on:
+     - db
+     - redis
+     - django-web
+   environment:
+     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+     DEBUG: ${DEBUG}
+     DJANGO_LOGLEVEL: ${DJANGO_LOGLEVEL}
+     DATABASE_ENGINE: ${DATABASE_ENGINE}
+     DATABASE_NAME: ${DATABASE_NAME}
+     DATABASE_USERNAME: ${DATABASE_USERNAME}
+     DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+     DATABASE_HOST: ${DATABASE_HOST}
+     DATABASE_PORT: ${DATABASE_PORT}
+     CELERY_BROKER_URL: redis://redis:6379/0
+     CELERY_RESULT_BACKEND: django-db
+   env_file:
+     - .env
+
+ celery-beat:
+   build: .
+   container_name: celery-beat
+   command: celery -A my_docker_django_app beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+   depends_on:
+     - db
+     - redis
+     - django-web
+   environment:
+     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+     DEBUG: ${DEBUG}
+     DJANGO_LOGLEVEL: ${DJANGO_LOGLEVEL}
+     DATABASE_ENGINE: ${DATABASE_ENGINE}
+     DATABASE_NAME: ${DATABASE_NAME}
+     DATABASE_USERNAME: ${DATABASE_USERNAME}
+     DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+     DATABASE_HOST: ${DATABASE_HOST}
+     DATABASE_PORT: ${DATABASE_PORT}
+     CELERY_BROKER_URL: redis://redis:6379/0
+     CELERY_RESULT_BACKEND: django-db
+   env_file:
+     - .env
+
+volumes:
+   postgres_data:
+   redis_data:

@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USERNAME}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups:/backups  # For database backups
+    restart: unless-stopped
+    # No port mapping - only internal access for security
+    networks:
+      - backend
+
+  django-web:
+    image: your-registry.com/django-app:latest  # Pull from registry
+    # OR build: .  # Build on server
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DEBUG: "False"  # Always False in production
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}  # your-domain.com
+      DATABASE_ENGINE: postgresql_psycopg2
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_USERNAME: ${DATABASE_USERNAME}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+    volumes:
+      - static_files:/app/static
+      - media_files:/app/media
+    depends_on:
+      - db
+    restart: unless-stopped
+    networks:
+      - backend
+      - frontend
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"  # HTTPS
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - static_files:/var/www/static
+      - media_files:/var/www/media
+      - ./ssl:/etc/nginx/ssl  # SSL certificates
+    depends_on:
+      - django-web
+    restart: unless-stopped
+    networks:
+      - frontend
+
+  redis:  # For caching/sessions
+    image: redis:alpine
+    restart: unless-stopped
+    networks:
+      - backend
+
+volumes:
+  postgres_data:
+  static_files:
+  media_files:
+
+networks:
+  frontend:
+  backend:
