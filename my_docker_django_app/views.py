@@ -2,10 +2,37 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render
+from django.conf import settings
+import os
 from .tasks import add_numbers, send_notification_email, cleanup_old_data
 from django_celery_results.models import TaskResult
 from django_celery_beat.models import PeriodicTask
 import json
+
+def home(request):
+    """Home page with upload form"""
+    return render(request, 'home.html')
+
+@csrf_exempt
+def test_media_upload(request):
+    """Test endpoint for media file uploads"""
+    if request.method == 'POST' and request.FILES.get('file'):
+        uploaded_file = request.FILES['file']
+        
+        # Save file to media directory
+        file_path = os.path.join(settings.MEDIA_ROOT, uploaded_file.name)
+        with open(file_path, 'wb+') as destination:
+            for chunk in uploaded_file.chunks():
+                destination.write(chunk)
+        
+        return JsonResponse({
+            'success': True,
+            'message': f'File {uploaded_file.name} uploaded successfully',
+            'file_url': f'{settings.MEDIA_URL}{uploaded_file.name}',
+            'file_size': uploaded_file.size
+        })
+    
+    return JsonResponse({'error': 'No file uploaded'}, status=400)
 
 def celery_status(request):
     """View to check Celery status and recent tasks"""

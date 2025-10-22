@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Django + Celery + Docker App</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        .button { background: #007cba; color: white; padding: 10px 20px; text-decoration: none; border-radius: 3px; }
+        .upload-form { margin: 20px 0; }
+        .upload-form input[type="file"] { margin: 10px 0; }
+        .upload-form button { background: #28a745; color: white; padding: 10px 20px; border: none; border-radius: 3px; cursor: pointer; }
+        .status { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐳 Django + PostgreSQL + Celery + Docker</h1>
+        
+        <div class="section">
+            <h2>📊 Application Status</h2>
+            <p>Django application is running successfully!</p>
+            <a href="/admin/" class="button">Django Admin</a>
+            <a href="/celery/status/" class="button">Celery Status</a>
+        </div>
+        
+        <div class="section">
+            <h2>📁 Test Media Upload</h2>
+            <p>Test the media file upload functionality with Docker volumes:</p>
+            <form class="upload-form" id="uploadForm" enctype="multipart/form-data">
+                <input type="file" name="file" id="fileInput" required>
+                <button type="submit">Upload File</button>
+            </form>
+            <div id="uploadStatus" class="status" style="display: none;"></div>
+        </div>
+        
+        <div class="section">
+            <h2>🔄 Test Celery Task</h2>
+            <p>Trigger a background task to test Celery workers:</p>
+            <button onclick="triggerTask()" class="button">Trigger Addition Task</button>
+            <div id="taskStatus" class="status" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        // File upload handling
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            const fileInput = document.getElementById('fileInput');
+            const statusDiv = document.getElementById('uploadStatus');
+            
+            if (fileInput.files.length === 0) {
+                statusDiv.innerHTML = '❌ Please select a file';
+                statusDiv.style.display = 'block';
+                return;
+            }
+            
+            formData.append('file', fileInput.files[0]);
+            
+            statusDiv.innerHTML = '⏳ Uploading...';
+            statusDiv.style.display = 'block';
+            
+            fetch('/test-upload/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    statusDiv.innerHTML = `✅ ${data.message}<br>📁 File URL: <a href="${data.file_url}" target="_blank">${data.file_url}</a><br>📊 Size: ${data.file_size} bytes`;
+                } else {
+                    statusDiv.innerHTML = `❌ Upload failed: ${data.error}`;
+                }
+            })
+            .catch(error => {
+                statusDiv.innerHTML = `❌ Upload error: ${error.message}`;
+            });
+        });
+        
+        // Celery task trigger
+        function triggerTask() {
+            const statusDiv = document.getElementById('taskStatus');
+            statusDiv.innerHTML = '⏳ Triggering Celery task...';
+            statusDiv.style.display = 'block';
+            
+            fetch('/celery/trigger/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.task_id) {
+                    statusDiv.innerHTML = `✅ Task triggered successfully!<br>🆔 Task ID: ${data.task_id}<br>📋 Check <a href="/celery/status/">Celery Status</a> for results`;
+                } else {
+                    statusDiv.innerHTML = `❌ Task failed: ${data.error || 'Unknown error'}`;
+                }
+            })
+            .catch(error => {
+                statusDiv.innerHTML = `❌ Task error: ${error.message}`;
+            });
+        }
+    </script>
+</body>
+</html>

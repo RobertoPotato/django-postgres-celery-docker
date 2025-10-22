@@ -25,6 +25,9 @@ services:
    container_name: django-docker
    ports:
      - "8000:8000"
+   volumes:
+     - media_files:/app/media
+     - static_files:/app/static
    depends_on:
      - db
      - redis
@@ -93,3 +96,5 @@ services:
 volumes:
    postgres_data:
    redis_data:
+   media_files:
+   static_files:

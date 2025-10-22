@@ -40,9 +40,16 @@ COPY --chown=appuser:appuser . .
 # Set environment variables to optimize Python
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1 
- 
+
+# Create directories for static and media files
+RUN mkdir -p /app/static /app/media && \
+    chown -R appuser:appuser /app/static /app/media
+
 # Switch to non-root user
 USER appuser
+
+# Collect static files during build
+RUN python manage.py collectstatic --noinput
  
 # Expose the application port
 EXPOSE 8000 
