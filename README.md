@@ -11,7 +11,7 @@ A complete Django application with Celery background tasks, periodic job schedul
 
 ## 🚀 Features
 
-- **🌐 Django Web Application** - Modern Python web framework
+- **🌐 Django Web Application** - Modern Python web framework with home page
 - **🐘 PostgreSQL Database** - Robust relational database
 - **📦 Redis Message Broker** - High-performance message queuing
 - **🔄 Celery Workers** - Asynchronous task processing
@@ -19,6 +19,9 @@ A complete Django application with Celery background tasks, periodic job schedul
 - **🎛️ Django Admin Integration** - Manage tasks through web interface
 - **🐳 Docker Containerization** - Easy deployment and scaling
 - **📊 Task Result Storage** - Track execution history
+- **📁 Media File Management** - External Docker volumes for file uploads
+- **🎨 Static File Collection** - Automated during Docker build
+- **🧪 Built-in Testing Interface** - Test uploads and tasks via web UI
 
 ## 📋 Table of Contents
 
@@ -60,8 +63,10 @@ print('✅ Admin user created: someuser/somepassword')
 ```
 
 ### 3️⃣ Access Services
-- 🌐 **Django App**: http://localhost:8000
+- 🌐 **Django App**: http://localhost:8000 (Home page with testing interface)
 - 🎛️ **Admin Panel**: http://localhost:8000/admin (someuser/somepassword)
+- 🔄 **Celery Status**: http://localhost:8000/celery/status/ (Task monitoring)
+- 📁 **Media Files**: http://localhost:8000/media/ (Uploaded files)
 - 🐘 **PostgreSQL**: localhost:4321
 - 📦 **Redis**: localhost:6380
 
@@ -97,6 +102,40 @@ graph TB
 | ⏰ Celery Beat | `celery-beat` | - | - | Task scheduler |
 
 ## 🧪 Testing & Monitoring
+
+### 🌐 Web Interface Testing
+
+Visit http://localhost:8000 for the built-in testing interface:
+
+- **📁 File Upload Testing**: Test media file uploads with Docker volumes
+- **🔄 Celery Task Testing**: Trigger background tasks and see results
+- **📊 Task Monitoring**: View recent task results and periodic task status
+- **🎛️ Admin Access**: Direct links to Django admin and Celery status
+
+### 📁 Media File Management
+
+```bash
+# Test file upload via web interface or curl
+curl -X POST -F "file=@test.txt" http://localhost:8000/test-upload/
+
+# Check uploaded files in Docker volume
+docker volume inspect my_docker_django_app_media_files
+
+# Access uploaded files
+# Files are available at: http://localhost:8000/media/filename.ext
+```
+
+### 🎨 Static Files
+
+Static files are automatically collected during Docker build:
+
+```bash
+# Static files are built into the container
+# Available at: http://localhost:8000/static/
+
+# Manually collect static files (if needed)
+docker compose exec django-web python manage.py collectstatic --noinput
+```
 
 ### Check Service Status
 ```bash
@@ -183,7 +222,7 @@ docker compose exec redis redis-cli monitor
 # Stop all services
 docker compose down
 
-# Rebuild containers
+# Rebuild containers (includes collectstatic)
 docker compose build --no-cache
 
 # Restart specific service
@@ -191,6 +230,24 @@ docker compose restart django-web
 
 # View container resource usage
 docker stats
+```
+
+### 📁 Docker Volume Management
+```bash
+# List all volumes
+docker volume ls
+
+# Inspect media volume
+docker volume inspect my_docker_django_app_media_files
+
+# Backup media files
+docker run --rm -v my_docker_django_app_media_files:/source -v $(pwd):/backup alpine tar czf /backup/media_backup.tar.gz -C /source .
+
+# Restore media files
+docker run --rm -v my_docker_django_app_media_files:/target -v $(pwd):/backup alpine tar xzf /backup/media_backup.tar.gz -C /target
+
+# Clean up unused volumes (CAUTION: This removes data!)
+docker volume prune
 ```
 
 ### Database Operations
@@ -287,15 +344,44 @@ sudo lsof -i :6380
 
 ## 🚀 Production Deployment
 
+### 📋 Pre-deployment Checklist
+- ✅ Static files are collected during Docker build
+- ✅ Media files use persistent Docker volumes
+- ✅ Celery worker and beat services included
+- ✅ Database migrations ready
+- ✅ Environment variables configured
+
 ### Environment Variables
 ```bash
 # .env.production
 DJANGO_SECRET_KEY=your-super-secret-production-key
 DEBUG=False
 DJANGO_ALLOWED_HOSTS=yourdomain.com,www.yourdomain.com
-DATABASE_HOST=your-production-db-host
+DATABASE_NAME=production_db
+DATABASE_USERNAME=production_user
 DATABASE_PASSWORD=secure-production-password
-CELERY_BROKER_URL=redis://your-redis-host:6379/0
+DATABASE_HOST=db
+DATABASE_PORT=5432
+CELERY_BROKER_URL=redis://redis:6379/0
+```
+
+### 🐳 Production Docker Compose
+
+The `docker-compose.prod.yml` includes:
+- **Nginx** reverse proxy with SSL support
+- **Static file serving** via Nginx (collected during build)
+- **Media file volumes** for persistent uploads
+- **Celery worker** and **beat scheduler** services
+- **Internal networking** for security
+- **Health checks** and restart policies
+
+```bash
+# Deploy to production
+docker compose -f docker-compose.prod.yml up -d
+
+# Run initial setup
+docker compose -f docker-compose.prod.yml exec django-web python manage.py migrate
+docker compose -f docker-compose.prod.yml exec django-web python manage.py setup_periodic_tasks
 ```
 
 ### Production Docker Compose
